@@ -6,8 +6,8 @@ import profileMapper from '../utils/profile.utils';
 
 const buildFindAllQuery = (query: any, username: string | undefined) => {
   const queries: any = [];
-  const orAuthorQuery = [];
-  const andAuthorQuery = [];
+  const orAuthorQuery: { username: { equals: string } }[] = [];
+  const andAuthorQuery: { username: { equals: string } }[] = [];
 
   if (username) {
     orAuthorQuery.push({
@@ -67,7 +67,15 @@ export const getArticles = async (query: any, username?: string) => {
     },
   });
 
-  const articles = await prisma.article.findMany({
+  const articles: {
+    authorId: string;
+    id: string;
+    _count: { favoritedBy: number };
+    favoritedBy: { username: string }[];
+    tagList: { name: string }[];
+    author: { username: string; bio: string; image: string; followedBy: { username: string }[] };
+    [key: string]: any;
+  }[] = await prisma.article.findMany({
     where: { AND: andQueries },
     orderBy: {
       createdAt: 'desc',
@@ -98,10 +106,10 @@ export const getArticles = async (query: any, username?: string) => {
   });
 
   return {
-    articles: articles.map(({ authorId, id, _count, favoritedBy, ...article }) => ({
+    articles: articles.map(({ authorId, id, _count, favoritedBy, ...article }: { authorId: string; id: string; _count: { favoritedBy: number }; favoritedBy: { username: string }[]; [key: string]: any }) => ({
       ...article,
       author: profileMapper(article.author, username),
-      tagList: article.tagList.map(tag => tag.name),
+      tagList: article.tagList.map((tag: { name: string }) => tag.name),
       favoritesCount: _count?.favoritedBy,
       favorited: favoritedBy.some(item => item.username === username),
     })),
@@ -155,10 +163,10 @@ export const getFeed = async (offset: number, limit: number, username: string) =
   });
 
   return {
-    articles: articles.map(({ authorId, id, _count, favoritedBy, ...article }) => ({
+    articles: articles.map(({ authorId, id, _count, favoritedBy, ...article }: { authorId: string; id: string; _count: { favoritedBy: number }; favoritedBy: { username: string }[]; [key: string]: any }) => ({
       ...article,
       author: profileMapper(article.author, username),
-      tagList: article.tagList.map(tag => tag.name),
+      tagList: article.tagList.map((tag: { name: string }) => tag.name),
       favoritesCount: _count?.favoritedBy,
       favorited: favoritedBy.some(item => item.username === username),
     })),
@@ -240,9 +248,9 @@ export const createArticle = async (article: any, username: string) => {
 
   return {
     ...createdArticle,
-    tagList: createdArticle.tagList.map(tag => tag.name),
+    tagList: createdArticle.tagList.map((tag: { name: string }) => tag.name),
     favoritesCount: createdArticle._count?.favoritedBy,
-    favorited: createdArticle.favoritedBy.some(item => item.username === username),
+    favorited: createdArticle.favoritedBy.some((item: { username: string }) => item.username === username),
   };
 };
 
@@ -281,7 +289,7 @@ export const getArticle = async (slug: string, username?: string) => {
     description: article?.description,
     createdAt: article?.createdAt,
     updatedAt: article?.updatedAt,
-    tagList: article?.tagList.map(tag => tag.name),
+    tagList: article?.tagList.map((tag: { name: string }) => tag.name),
     favoritesCount: article?._count?.favoritedBy,
     favorited: article?.favoritedBy.some(item => item.username === username),
     author: {
@@ -305,7 +313,7 @@ const disconnectArticlesTags = async (slug: string) => {
 };
 
 export const updateArticle = async (article: any, slug: string, username: string) => {
-  let newSlug = null;
+  let newSlug: string | null = null;
   const user = await findUserIdByUsername(username);
 
   if (article.title) {
@@ -395,7 +403,7 @@ export const deleteArticle = async (slug: string) => {
 };
 
 export const getCommentsByArticle = async (slug: string, username?: string) => {
-  const queries = [];
+  const queries: { author: { username: string } }[] = [];
 
   if (username) {
     queries.push({
